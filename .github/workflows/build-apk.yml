@@ -1,0 +1,43 @@
+name: Build PrintQR Counter APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Download Offline Passport AI Assets (u2netp + ONNX Runtime)
+        run: |
+          mkdir -p android/app/src/main/assets
+          curl -fSL -o android/app/src/main/assets/u2netp.onnx "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx"
+          curl -fSL -o android/app/src/main/assets/ort.min.js "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/ort.min.js"
+          curl -fSL -o android/app/src/main/assets/ort-wasm.wasm "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/ort-wasm.wasm"
+          curl -fSL -o android/app/src/main/assets/ort-wasm-simd.wasm "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/ort-wasm-simd.wasm"
+          ls -lh android/app/src/main/assets/
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.7
+
+      - name: Build Debug APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload PrintQR Counter APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrintQR-Counter-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk

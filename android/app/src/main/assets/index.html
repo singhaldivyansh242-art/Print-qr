@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Passport Studio</title>
+<script src="./ort.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+  body { background: #0f172a; color: #f8fafc; min-height: 100vh; padding: 16px; display: flex; flex-direction: column; align-items: center; }
+  .app { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 16px; }
+  .header { display: flex; justify-content: space-between; align-items: center; padding: 4px 2px; }
+  .header h1 { font-size: 1.35rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .badge { background: #1e293b; color: #10b981; border: 1px solid #334155; padding: 4px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 600; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .preview-box { border: 2px dashed #475569; border-radius: 14px; padding: 18px 14px; text-align: center; background: #0f172a66; }
+  .preview-box img { max-height: 190px; border-radius: 10px; object-fit: contain; display: none; margin: 0 auto 8px; }
+  .upload-text { color: #cbd5e1; font-size: 0.92rem; font-weight: 500; }
+  .upload-sub { color: #64748b; font-size: 0.78rem; margin-top: 4px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .btn-row { display: flex; gap: 10px; }
+  .label { font-size: 0.88rem; color: #cbd5e1; font-weight: 600; }
+  .swatches { display: flex; gap: 10px; }
+  .swatch { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #475569; cursor: pointer; transition: 0.15s; }
+  .swatch.active { border-color: #38bdf8; transform: scale(1.15); box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px #38bdf8; }
+  input[type="range"] { width: 100%; accent-color: #38bdf8; }
+  .btn { width: 100%; padding: 14px; border: none; border-radius: 14px; font-size: 0.98rem; font-weight: 700; cursor: pointer; transition: 0.15s; text-align: center; display: block; }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: linear-gradient(135deg, #0ea5e9, #2563eb); color: #fff; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-success { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+  .btn-share { background: linear-gradient(135deg, #8b5cf6, #6366f1); color: #fff; }
+  .btn-pick { background: #334155; color: #f8fafc; font-size: 0.92rem; padding: 12px; }
+  .btn-cam { background: linear-gradient(135deg, #f59e0b, #ea580c); color: #fff; font-size: 0.92rem; padding: 12px; }
+  .result-card { display: none; }
+  .result-img { width: 100%; border-radius: 10px; border: 1px solid #334155; background: #fff; }
+  .status { text-align: center; font-size: 0.86rem; color: #38bdf8; min-height: 20px; }
+  .toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .toggle input { width: 18px; height: 18px; accent-color: #38bdf8; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>📸 Passport Studio</h1>
+    <button onclick="backToQueue()" style="background:#0284c7;color:#fff;border:none;border-radius:99px;padding:6px 12px;font-size:0.78rem;font-weight:700;cursor:pointer">← Print Queue</button>
+  </div>
+
+  <div class="card">
+    <div class="preview-box">
+      <img id="previewIn" alt="Selected photo">
+      <div class="upload-text" id="uploadText">Choose a Photo Below</div>
+      <div class="upload-sub">Zero Internet • 4×6 (8 photos) • 300 DPI</div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-pick" onclick="document.getElementById('fileInput').click()">🖼️ Gallery</button>
+      <button class="btn btn-cam" onclick="openCamera()">📷 Camera</button>
+    </div>
+
+    <input type="file" id="fileInput" accept="image/*" style="display:none">
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none">
+
+    <div class="row">
+      <span class="label">Background</span>
+      <div class="swatches">
+        <div class="swatch active" style="background:#ffffff" data-color="#ffffff" onclick="setBg(this)"></div>
+        <div class="swatch" style="background:#dbeafe" data-color="#dbeafe" onclick="setBg(this)"></div>
+        <div class="swatch" style="background:#38bdf8" data-color="#38bdf8" onclick="setBg(this)"></div>
+        <div class="swatch" style="background:#ef4444" data-color="#ef4444" onclick="setBg(this)"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="row" style="margin-bottom:6px">
+        <span class="label">Face Zoom</span>
+        <span class="label" id="zoomVal">1.22×</span>
+      </div>
+      <input type="range" id="zoomSlider" min="1.00" max="1.50" step="0.02" value="1.22"
+             oninput="document.getElementById('zoomVal').textContent = parseFloat(this.value).toFixed(2) + '×'">
+    </div>
+
+    <div class="row">
+      <span class="label">Dark Photo Border</span>
+      <label class="toggle">
+        <input type="checkbox" id="borderToggle" checked>
+        <span style="font-size:0.85rem;color:#94a3b8">On</span>
+      </label>
+    </div>
+
+    <button class="btn btn-primary" id="genBtn" onclick="generateSheet()" disabled>
+      ✨ Generate 4×6 Sheet
+    </button>
+    <div class="status" id="statusMsg"></div>
+  </div>
+
+  <div class="card result-card" id="resultCard">
+    <span class="label">4×6 Print Sheet Ready (300 DPI)</span>
+    <img id="resultImg" class="result-img" alt="4x6 Sheet">
+    <button class="btn btn-primary" id="printSheetBtn" onclick="printSheet()">🖨️ Print 4×6 Sheet Directly</button>
+      <button class="btn btn-success" id="saveBtn" onclick="saveSheet()">
+      💾 Save Straight to Gallery
+    </button>
+    <button class="btn btn-share" id="shareBtn" onclick="shareSheet()">
+      📤 Share 4×6 Sheet
+    </button>
+  </div>
+</div>
+
+<script>
+ort.env.wasm.wasmPaths = "./";
+ort.env.wasm.numThreads = 1;
+
+let ortSession = null;
+let loadedImage = null;
+let bgColor = "#ffffff";
+let lastDataUrl = null;
+let lastFileName = "passport_4x6.jpg";
+
+function setStatus(msg) {
+  document.getElementById("statusMsg").textContent = msg;
+}
+
+function setBg(el) {
+  document.querySelectorAll(".swatch").forEach(s => s.classList.remove("active"));
+  el.classList.add("active");
+  bgColor = el.dataset.color;
+}
+
+function loadFromSource(srcUrl) {
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    loadedImage = img;
+    const prev = document.getElementById("previewIn");
+    prev.src = srcUrl;
+    prev.style.display = "block";
+    document.getElementById("uploadText").textContent = "Photo Loaded! Ready to Generate";
+    document.getElementById("genBtn").disabled = false;
+    setStatus("");
+  };
+  img.onerror = () => {
+    setStatus("❌ Could not load photo. Please try again.");
+  };
+  img.src = srcUrl;
+}
+
+window.onNativeCameraPhoto = function(url) {
+  if (url) loadFromSource(url);
+};
+
+function checkPendingCamera() {
+  if (window.AndroidBridge && window.AndroidBridge.consumePendingCameraUrl) {
+    const url = window.AndroidBridge.consumePendingCameraUrl();
+    if (url && url.length > 0) {
+      loadFromSource(url);
+    }
+  }
+}
+
+window.addEventListener("load", checkPendingCamera);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) checkPendingCamera();
+});
+
+function openCamera() {
+  if (window.AndroidBridge && window.AndroidBridge.openCamera) {
+    setStatus("Opening camera...");
+    window.AndroidBridge.openCamera();
+  } else {
+    document.getElementById("cameraInput").click();
+  }
+}
+
+function handleSelectedFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => loadFromSource(reader.result);
+  reader.readAsDataURL(file);
+  e.target.value = "";
+}
+
+document.getElementById("fileInput").addEventListener("change", handleSelectedFile);
+document.getElementById("cameraInput").addEventListener("change", handleSelectedFile);
+
+async function getSession() {
+  if (ortSession) return ortSession;
+  setStatus("Loading bundled offline AI...");
+  const res = await fetch("./u2netp.onnx");
+  const buf = await res.arrayBuffer();
+  ortSession = await ort.InferenceSession.create(new Uint8Array(buf), {
+    executionProviders: ["wasm"]
+  });
+  return ortSession;
+}
+
+async function runBackgroundRemoval(workCanvas, bgHex) {
+  const session = await getSession();
+  const origW = workCanvas.width;
+  const origH = workCanvas.height;
+
+  const smallCanvas = document.createElement("canvas");
+  smallCanvas.width = 320;
+  smallCanvas.height = 320;
+  const sCtx = smallCanvas.getContext("2d");
+  sCtx.drawImage(workCanvas, 0, 0, 320, 320);
+  const rgba = sCtx.getImageData(0, 0, 320, 320).data;
+
+  const floatData = new Float32Array(3 * 320 * 320);
+  const mean = [0.485, 0.456, 0.406];
+  const std = [0.229, 0.224, 0.225];
+  const size = 320 * 320;
+
+  for (let i = 0; i < size; i++) {
+    const r = rgba[i * 4] / 255.0;
+    const g = rgba[i * 4 + 1] / 255.0;
+    const b = rgba[i * 4 + 2] / 255.0;
+    floatData[i] = (r - mean[0]) / std[0];
+    floatData[size + i] = (g - mean[1]) / std[1];
+    floatData[2 * size + i] = (b - mean[2]) / std[2];
+  }
+
+  setStatus("Removing background offline...");
+  const tensor = new ort.Tensor("float32", floatData, [1, 3, 320, 320]);
+  const outputs = await session.run({ [session.inputNames[0]]: tensor });
+  const pred = outputs[session.outputNames[0]].data;
+
+  let minV = Infinity, maxV = -Infinity;
+  for (let i = 0; i < size; i++) {
+    if (pred[i] < minV) minV = pred[i];
+    if (pred[i] > maxV) maxV = pred[i];
+  }
+  const range = (maxV - minV) + 1e-8;
+
+  const maskSmall = document.createElement("canvas");
+  maskSmall.width = 320;
+  maskSmall.height = 320;
+  const msCtx = maskSmall.getContext("2d");
+  const maskImgData = msCtx.createImageData(320, 320);
+
+  let minX = 320, maxX = 0, minY = 320, found = false;
+  for (let y = 0; y < 320; y++) {
+    for (let x = 0; x < 320; x++) {
+      const idx = y * 320 + x;
+      let v = (pred[idx] - minV) / range;
+      v = Math.max(0, Math.min(1, (v - 0.15) / 0.75));
+      const alpha = Math.round(v * 255);
+      maskImgData.data[idx * 4 + 3] = alpha;
+      if (alpha > 128) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        found = true;
+      }
+    }
+  }
+  msCtx.putImageData(maskImgData, 0, 0);
+
+  const cutout = document.createElement("canvas");
+  cutout.width = origW;
+  cutout.height = origH;
+  const cCtx = cutout.getContext("2d");
+  cCtx.drawImage(workCanvas, 0, 0);
+  cCtx.globalCompositeOperation = "destination-in";
+  cCtx.imageSmoothingEnabled = true;
+  cCtx.drawImage(maskSmall, 0, 0, origW, origH);
+
+  const clean = document.createElement("canvas");
+  clean.width = origW;
+  clean.height = origH;
+  const clCtx = clean.getContext("2d");
+  clCtx.fillStyle = bgHex;
+  clCtx.fillRect(0, 0, origW, origH);
+  clCtx.drawImage(cutout, 0, 0);
+
+  const bbox = found
+    ? { cx: ((minX + maxX) / 2 / 320) * origW, y0: (minY / 320) * origH }
+    : { cx: origW / 2, y0: 0 };
+
+  return { cleanCanvas: clean, bbox };
+}
+
+async function generateSheet() {
+  if (!loadedImage) return;
+  const btn = document.getElementById("genBtn");
+  btn.disabled = true;
+  btn.textContent = "⏳ Processing...";
+
+  try {
+    const maxDim = 1280;
+    let w = loadedImage.naturalWidth;
+    let h = loadedImage.naturalHeight;
+    if (Math.max(w, h) > maxDim) {
+      const scale = maxDim / Math.max(w, h);
+      w = Math.round(w * scale);
+      h = Math.round(h * scale);
+    }
+
+    const workCanvas = document.createElement("canvas");
+    workCanvas.width = w;
+    workCanvas.height = h;
+    workCanvas.getContext("2d").drawImage(loadedImage, 0, 0, w, h);
+
+    const { cleanCanvas, bbox } = await runBackgroundRemoval(workCanvas, bgColor);
+
+    const zoom = parseFloat(document.getElementById("zoomSlider").value);
+    const borderEnabled = document.getElementById("borderToggle").checked;
+    const borderPx = borderEnabled ? 10 : 0;
+    const innerW = 420 - 2 * borderPx;
+    const innerH = 536 - 2 * borderPx;
+    const targetRatio = innerW / innerH;
+
+    let cropW, cropH;
+    if ((w / h) > targetRatio) {
+      cropH = h / zoom;
+      cropW = cropH * targetRatio;
+    } else {
+      cropW = w / zoom;
+      cropH = cropW / targetRatio;
+    }
+
+    let top = bbox.y0 - cropH * 0.07;
+    top = Math.max(0, Math.min(top, h - cropH));
+    let left = bbox.cx - cropW / 2;
+    left = Math.max(0, Math.min(left, w - cropW));
+
+    const portrait = document.createElement("canvas");
+    portrait.width = 420;
+    portrait.height = 536;
+    const pCtx = portrait.getContext("2d");
+    if (borderPx > 0) {
+      pCtx.fillStyle = "#4a2e23";
+      pCtx.fillRect(0, 0, 420, 536);
+    }
+    pCtx.drawImage(cleanCanvas, left, top, cropW, cropH, borderPx, borderPx, innerW, innerH);
+
+    const rotated = document.createElement("canvas");
+    rotated.width = 536;
+    rotated.height = 420;
+    const rCtx = rotated.getContext("2d");
+    rCtx.translate(0, 420);
+    rCtx.rotate(-Math.PI / 2);
+    rCtx.drawImage(portrait, 0, 0);
+
+    const sheet = document.createElement("canvas");
+    sheet.width = 1200;
+    sheet.height = 1800;
+    const ctx = sheet.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 1200, 1800);
+
+    const pw = 536, ph = 420;
+    const marginX = 55, gapX = 18;
+    const marginY = 33, gapY = 18;
+    const colXs = [marginX, marginX + pw + gapX];
+    const rowYs = [0, 1, 2, 3].map(r => marginY + r * (ph + gapY));
+
+    for (const y of rowYs) {
+      for (const x of colXs) {
+        ctx.drawImage(rotated, x, y);
+      }
+    }
+
+    ctx.strokeStyle = "#cdcdcd";
+    ctx.lineWidth = 2;
+    const pad = 3;
+    const vx1 = colXs[0] + pw + pad;
+    const vx2 = colXs[1] - pad;
+
+    const drawLine = (x1, y1, x2, y2) => {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    };
+
+    drawLine(vx1, 0, vx1, 1800);
+    drawLine(vx2, 0, vx2, 1800);
+
+    const hLines = [rowYs[0] - pad];
+    for (let r = 0; r < 3; r++) {
+      hLines.push(rowYs[r] + ph + pad);
+      hLines.push(rowYs[r + 1] - pad);
+    }
+    hLines.push(rowYs[3] + ph + pad);
+    for (const hy of hLines) drawLine(0, hy, 1200, hy);
+
+    lastFileName = `passport_4x6_${Date.now()}.jpg`;
+    lastDataUrl = sheet.toDataURL("image/jpeg", 0.95);
+    document.getElementById("resultImg").src = lastDataUrl;
+    document.getElementById("resultCard").style.display = "flex";
+    setStatus("✅ Ready! Save to Gallery or Share.");
+    document.getElementById("resultCard").scrollIntoView({ behavior: "smooth" });
+  } catch (err) {
+    setStatus("❌ " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "✨ Generate 4×6 Sheet";
+  }
+}
+
+function saveSheet() {
+  if (!lastDataUrl) return;
+  const btn = document.getElementById("saveBtn");
+  btn.disabled = true;
+  btn.textContent = "Saving...";
+
+  if (window.AndroidBridge && window.AndroidBridge.saveToGallery) {
+    const res = window.AndroidBridge.saveToGallery(lastDataUrl, lastFileName);
+    if (res === "OK") {
+      btn.textContent = "✅ Saved to Gallery!";
+      setStatus("Saved in Pictures/PassportPhotos/");
+    } else {
+      btn.textContent = "❌ Save Failed";
+      setStatus(res);
+    }
+  } else {
+    const a = document.createElement("a");
+    a.href = lastDataUrl;
+    a.download = lastFileName;
+    a.click();
+    btn.textContent = "✅ Downloaded!";
+  }
+
+  setTimeout(() => {
+    btn.disabled = false;
+    btn.textContent = "💾 Save Straight to Gallery";
+  }, 2000);
+}
+
+function shareSheet() {
+  if (!lastDataUrl) return;
+  if (window.AndroidBridge && window.AndroidBridge.shareImage) {
+    const res = window.AndroidBridge.shareImage(lastDataUrl, lastFileName);
+    if (res !== "OK") setStatus(res);
+  } else {
+    setStatus("Share works inside the Android APK.");
+  }
+}
+
+function backToQueue() {
+  if (window.AndroidBridge && window.AndroidBridge.openCounterQueue) {
+    window.AndroidBridge.openCounterQueue();
+  } else {
+    window.history.back();
+  }
+}
+
+function printSheet() {
+  if (!lastDataUrl) return;
+  if (window.AndroidBridge && window.AndroidBridge.printDataUrl) {
+    setStatus("🖨️ Opening Android Select Printer...");
+    window.AndroidBridge.printDataUrl(lastDataUrl, lastFileName);
+  } else {
+    window.print();
+  }
+}
+
+</script>
+</body>
+</html>
